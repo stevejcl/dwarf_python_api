@@ -377,6 +377,96 @@ def cmd_move(a) -> dict:
             "note": "Joystick stop unhomes the mount: calibrate again before a GOTO."}
 
 
+def cmd_position(a) -> dict:
+    """Read both motor encoders (14011). Read-only; nothing moves."""
+    need_control_port()
+    import asyncio
+    lib()
+    from dwarf_python_api.proto import base_pb2, motor_control_pb2
+    import websockets.client
+
+    names = {1: "yaw (rotation)", 2: "pitch (tilt)"}
+
+    async def read() -> dict:
+        out: dict[int, dict] = {}
+        async with websockets.client.connect(f"ws://{SETTINGS_NOW['ip']}:9900", ping_interval=None) as ws:
+            for mid in (1, 2):
+                req = motor_control_pb2.ReqMotorGetPosition()
+                req.id = mid
+                pkt = base_pb2.WsPacket()
+                pkt.major_version, pkt.minor_version, pkt.device_id = 1, 20, 4
+                pkt.module_id, pkt.cmd, pkt.type = 6, 14011, 0
+                pkt.client_id = "0000DAF2-0000-1000-8000-00805F9B34FB"
+                pkt.data = req.SerializeToString()
+                await ws.send(pkt.SerializeToString())
+            deadline = time.monotonic() + 3
+            while len(out) < 2 and time.monotonic() < deadline:
+                try:
+                    raw = await asyncio.wait_for(ws.recv(), timeout=0.5)
+                except asyncio.TimeoutError:
+                    continue
+                if isinstance(raw, str):
+                    continue
+                pkt = base_pb2.WsPacket()
+                pkt.ParseFromString(raw)
+                if pkt.cmd != 14011:
+                    continue
+                res = motor_control_pb2.ResMotorPosition()
+                res.ParseFromString(pkt.data)
+                entry = {"motor": names.get(res.id, res.id), "code": res.code}
+                if res.code == 0:
+                    entry["degrees"] = res.position
+                elif res.code == -14520:
+                    entry["status"] = "unhomed (CODE_STEP_MOTOR_NEED_RESET): position unknown"
+                out[res.id] = entry
+        return out
+
+    motors = asyncio.run(read())
+    if SETTINGS_NOW["model"] == "mini":
+        # Mini rotation has no home sensor: it reports NEED_RESET even when
+        # everything is fine, so only pitch decides.
+        homed = motors.get(2, {}).get("code") == 0
+        if 1 in motors and motors[1]["code"] == -14520:
+            motors[1]["status"] = "no home sensor on the Mini: rotation angle is never reported"
+    else:
+        homed = bool(motors) and all(m["code"] == 0 for m in motors.values())
+    result = {"ok": len(motors) == 2, "homed": homed, "motors": list(motors.values())}
+    if motors and not homed:
+        result["note"] = ("A joystick stop or power-on leaves the steppers unhomed. "
+                          "`home` (or calibrate / a GOTO) re-homes them; that moves the head.")
+    return result
+
+
+# motor_action() step lists, per model (same steps as Astro Dwarf's polar_position).
+# 5 = reset rotation, 6 = reset pitch (home switch); 2/9 rotation and 3/7/11 pitch
+# to the home pose; 1/12 pitch to the closed-barrel (lens down) position.
+# The Mini's rotation has no home sensor, so only its pitch is homed.
+MOTOR_STEPS = {
+    "home": {"mini": [(6, "reset pitch"), (11, "pitch to home pose (183 deg)")],
+             "dwarf3": [(5, "reset rotation"), (6, "reset pitch"), (9, "rotation to home pose"),
+                        (7, "pitch to home pose")],
+             "dwarf2": [(5, "reset rotation"), (6, "reset pitch"), (2, "rotation to home pose"),
+                        (3, "pitch to home pose")]},
+    "park": {"mini": [(6, "reset pitch"), (1, "pitch to closed barrel (0 deg)")],
+             "dwarf3": [(6, "reset pitch"), (1, "pitch to closed barrel (0 deg)")],
+             "dwarf2": [(6, "reset pitch"), (12, "pitch to closed barrel (317 deg)")]},
+}
+
+
+def cmd_motor_steps(which: str):
+    def run(a) -> dict:
+        need_control_port()
+        steps = []
+        for action, label in MOTOR_STEPS[which][SETTINGS_NOW["model"]]:
+            r = call("motor_action", action)
+            steps.append({"action": action, "step": label, "ok": r is True})
+            if r is not True:
+                return {"ok": False, "steps": steps, "error": f"{label} failed (see stderr log)"}
+        return {"ok": True, "steps": steps,
+                "note": "Pitch is homed; `position` should now report it."}
+    return run
+
+
 def cmd_light(a) -> dict:
     need_control_port()
     fn = {("rgb", "on"): "perform_powerOpenRGB", ("rgb", "off"): "perform_powerCloseRGB",
@@ -403,22 +493,131 @@ def cmd_power(a) -> dict:
 
 
 def cmd_wifi(a) -> dict:
-    """Bluetooth: tell the telescope to join a home Wi-Fi network (STA mode)."""
-    lib()  # writes config files and chdirs into STATE_DIR
+    """Bluetooth: tell the telescope to join a home Wi-Fi network (STA mode).
+
+    Talks GATT directly with bleak, like Astro Dwarf's device worker, instead
+    of dwarf_ble_connect.connect_direct_bluetooth: that module imports tkinter
+    and Windows-only bleak code, so it fails on macOS and Linux.
+    """
+    import asyncio
+    lib()  # makes the library importable with config in place
     with contextlib.redirect_stdout(sys.stderr):
-        from dwarf_ble_connect.lib.connect_direct_bluetooth import connect_ble_direct_dwarf
-        import dwarf_python_api.get_config_data as gcd
-        psd = a.ble_password or SETTINGS_NOW.get("ble_password") or "DWARF_12345678"
-        result = connect_ble_direct_dwarf(psd, a.ssid, a.pwd, a.select or "")
-        written = gcd.get_config_data()
-    new_ip = written.get("ip")
-    if result and new_ip and new_ip != SETTINGS_NOW["ip"] and not a.keep_ip:
+        from bleak import BleakClient, BleakScanner
+        from dwarf_ble_connect.lib.dwarf_lib_ble import DWARF_CHARACTERISTIC_UUID
+        from dwarf_ble_connect.lib.dwarf_protocol_ble import (
+            analyze_packet_ble, get_wifi_config_message, set_wifi_STA_message)
+    psd = a.ble_password or SETTINGS_NOW.get("ble_password") or "DWARF_12345678"
+
+    async def run() -> dict:
+        devices = await BleakScanner.discover(timeout=10)
+        dwarfs = [d for d in devices if d.name and d.name.startswith("DWARF")]
+        if a.select:
+            dwarfs = [d for d in dwarfs if d.name == a.select]
+        if not dwarfs:
+            raise CliError("No DWARF telescope found over Bluetooth. Is the Mac's Bluetooth on, "
+                           "and does the terminal app have Bluetooth permission?")
+        if len(dwarfs) > 1:
+            raise CliError("Several telescopes nearby; pass --select with one of: "
+                           + ", ".join(d.name for d in dwarfs))
+        dev = dwarfs[0]
+        replies: dict = {}
+        wanted = {"cmd": 1}
+        ready = asyncio.Event()
+
+        def on_notify(_sender, data) -> None:
+            with contextlib.redirect_stdout(sys.stderr):
+                parsed = analyze_packet_ble(data)
+            if parsed and parsed.get("cmd") == wanted["cmd"]:
+                replies[parsed["cmd"]] = parsed
+                ready.set()
+
+        async def ask(payload: bytes, cmd: int, timeout: float) -> dict:
+            wanted["cmd"] = cmd
+            ready.clear()
+            await client.write_gatt_char(DWARF_CHARACTERISTIC_UUID, payload)
+            await asyncio.wait_for(ready.wait(), timeout)
+            return replies.get(cmd) or {}
+
+        client = BleakClient(dev, timeout=15)
+        await client.connect()
+        try:
+            await client.start_notify(DWARF_CHARACTERISTIC_UUID, on_notify)
+            with contextlib.redirect_stdout(sys.stderr):
+                cfg_msg = get_wifi_config_message(psd)
+                sta_msg = set_wifi_STA_message(1, psd, a.ssid, a.pwd)
+            cfg = await ask(cfg_msg, 1, 8)
+            if cfg.get("code") == -1:
+                raise CliError("Bluetooth password rejected (factory default is DWARF_12345678).")
+            try:
+                sta = await ask(sta_msg, 3, 25)
+            except asyncio.TimeoutError:
+                sta = {}
+        finally:
+            await client.disconnect()
+        return {"device": dev.name, "before": {"wifi_mode": cfg.get("wifi_mode"),
+                "ssid": cfg.get("ssid"), "ip": cfg.get("ip")}, "sta": sta}
+
+    res = asyncio.run(run())
+    sta = res.pop("sta")
+    new_ip = str(sta.get("ip") or "")
+    ok = sta.get("code") == 0 and bool(new_ip)
+    if ok and not a.keep_ip:
         s = load_settings()
         s["ip"] = new_ip
         save_settings(s)
-    return {"ok": bool(result), "ip": new_ip,
-            "note": "The telescope now lives on your home network at this IP; settings updated."
-            if result else "Bluetooth provisioning failed."}
+    out = {"ok": ok, **res, "ssid": a.ssid, "ip": new_ip or None}
+    if ok:
+        out["note"] = (f"The telescope joined {a.ssid} at {new_ip}; settings updated. "
+                       f"Put this computer on {a.ssid} too to reach it.")
+    else:
+        out["error"] = str(sta.get("error") or f"No join reply from the telescope (reply: {sta or 'none'})")
+        if not sta:
+            out["note"] = (f"The telescope often joins {a.ssid} and drops its hotspot and Bluetooth "
+                           f"before replying. Put this computer on {a.ssid} and run `find`.")
+    return out
+
+
+def cmd_find(a) -> dict:
+    """Scan this computer's /24 networks for a telescope (port 9900 + deviceInfo)."""
+    import concurrent.futures as cf
+    import subprocess
+    nets = set()
+    try:
+        out = subprocess.run(["ifconfig"], capture_output=True, text=True).stdout
+    except OSError:
+        out = ""
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "inet" and not parts[1].startswith("127."):
+            nets.add(parts[1].rsplit(".", 1)[0])
+    if a.subnet:
+        nets = {a.subnet.rsplit(".", 1)[0] if a.subnet.count(".") == 3 else a.subnet}
+    if not nets:
+        raise CliError("No IPv4 network found; pass --subnet 192.168.1")
+
+    def probe(ip: str):
+        try:
+            socket.create_connection((ip, 9900), timeout=0.6).close()
+        except OSError:
+            return None
+        try:
+            req = urllib.request.Request(f"http://{ip}:8082/deviceInfo", data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=4) as r:
+                d = json.loads(r.read().decode("utf-8", "replace")).get("data", {})
+        except Exception:
+            d = {}
+        return {"ip": ip, "deviceName": d.get("deviceName"), "staWifiName": d.get("staWifiName")}
+
+    ips = [f"{n}.{i}" for n in sorted(nets) for i in range(1, 255)]
+    with cf.ThreadPoolExecutor(128) as ex:
+        found = [r for r in ex.map(probe, ips) if r]
+    if len(found) == 1 and a.save:
+        s = load_settings()
+        s["ip"] = found[0]["ip"]
+        save_settings(s)
+    return {"ok": bool(found), "scanned": sorted(nets), "telescopes": found,
+            "saved": bool(len(found) == 1 and a.save)}
 
 
 def cmd_functions(a) -> dict:
@@ -485,6 +684,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("info", help="device identity over HTTP (passwords redacted)").set_defaults(fn=cmd_info)
     sub.add_parser("connect", help="host lock + sync time, timezone, location").set_defaults(fn=cmd_connect)
     sub.add_parser("state", help="device state (battery, mode, focus...)").set_defaults(fn=cmd_state)
+    sub.add_parser("position", help="motor angles from the encoders (read-only)").set_defaults(fn=cmd_position)
+    sub.add_parser("home", help="home the motors and go to the home pose (do before calibrate)").set_defaults(fn=cmd_motor_steps("home"))
+    sub.add_parser("park", help="home pitch and fold the barrel, lens straight down").set_defaults(fn=cmd_motor_steps("park"))
 
     s = sub.add_parser("params", help="live camera parameters for a shooting mode")
     s.add_argument("--mode", type=int, default=1, help="1 = normal photo, 2 = astro/DSO")
@@ -568,6 +770,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--select", help="exact device name if several are nearby")
     s.add_argument("--keep-ip", action="store_true", help="do not save the new IP")
     s.set_defaults(fn=cmd_wifi)
+
+    s = sub.add_parser("find", help="scan the local network for telescopes")
+    s.add_argument("--subnet", help="e.g. 192.168.1 (default: this computer's networks)")
+    s.add_argument("--save", action="store_true", help="save the IP if exactly one is found")
+    s.set_defaults(fn=cmd_find)
 
     s = sub.add_parser("functions", help="list dwarf_utils functions (for `call`)")
     s.add_argument("--grep")

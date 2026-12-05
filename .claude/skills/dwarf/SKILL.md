@@ -56,10 +56,10 @@ Models: `dwarf2`, `dwarf3`, `mini`. The model picks the exposure table and the
    give the firmware a few seconds before reading `params`.
 
 The telescope is physical hardware outdoors. Motion (`goto`, `goto-solar`,
-`move`, `calibrate`, `polar-align`), `reboot`, `poweroff` and `wifi` act on
+`move`, `home`, `park`, `calibrate`, `polar-align`), `reboot`, `poweroff` and `wifi` act on
 the real device, so do them when the user asked for that action, not as a
 side-effect of exploring. Read-only commands (`ping`, `info`, `state`,
-`params`, `album`, `functions`, `show`) are always fine. Don't point at the
+`position`, `params`, `album`, `find`, `functions`, `show`) are always fine. Don't point at the
 Sun unless the user explicitly asks and has a solar filter on.
 
 ## Commands
@@ -70,22 +70,26 @@ Sun unless the user explicitly asks and has a solar filter on.
 | `info` | Identity over HTTP: name, serial, firmware, IPs, SD card. Passwords are redacted |
 | `connect` | Host lock + time, timezone, location |
 | `state` | Device state info (results land in the stderr log) |
+| `position` | Motor angles from the encoders (yaw, pitch). Read-only. Code -14520 = unhomed (after power-on or a joystick stop); `home`, `park`, calibrate or a GOTO re-home. The Mini never reports rotation (no home sensor), so it counts as homed when pitch is |
 | `params [--mode 1\|2]` | Live camera parameters and current values (1 photo, 2 astro) |
 | `mode photo\|astro` | Enter a shooting mode; needed before that mode's settings and captures |
 | `exposure VALUE [--camera wide] [--astro]` | By displayed name: `15`, `1/30`, `0.5` |
 | `gain VALUE [--camera wide] [--astro]` | Displayed gain value, e.g. `60` |
 | `filter vis\|astro\|duo [--astro]` | IR filter. In astro mode only `astro`/`duo` apply |
 | `photo [--wide]` | Take one photo |
+| `home` | Reset pitch against its end stop (and rotation on D2/D3), then go to the home pose calibration starts from. Run before `calibrate`, especially after power-on or a joystick move. The Mini's rotation has no home sensor and stays put |
+| `park` | Reset pitch, then fold the barrel: lens straight down. Rotation stays put |
 | `calibrate` / `stop-calibrate` | Plate-solve calibration. Needed before `goto` |
 | `goto --ra 00:42:44 --dec +41:16:09 --name M31 [--goto-only]` | RA hours, Dec degrees (decimal or sexagesimal) |
 | `goto-solar mercury…neptune\|moon\|sun` | Needs a saved location. Moon/Sun fail with -11531 if not visible |
 | `stop-goto` | Stop slewing/tracking |
 | `autofocus [--astro] [--infinity]` / `stop-autofocus` | Photo AF, astro AF, or fast infinity AF (needs one slow AF first) |
 | `stack count N` / `stack start [--ir 1\|2]` / `stack stop` | Astro stacking; start needs a GOTO first (-11513 otherwise) |
-| `move --angle 90 --speed 0.5 --seconds 1` | Joystick nudge: re-sends the stick every 0.1 s on one connection, then stops. Max 10 s. The stop unhomes the mount, so `calibrate` before the next `goto` |
+| `move --angle 90 --speed 0.5 --seconds 1` | Joystick nudge: re-sends the stick every 0.1 s on one connection, then stops. Max 10 s. Angle 90 = up, 270 = down, 0/180 = sideways. Full speed for 3 s is roughly 45°. The stop unhomes the mount, so `home` + `calibrate` before the next `goto` |
 | `light rgb\|indicator on\|off` | LEDs |
-| `album [--media-type 6] [--limit 20]` | Astro sessions on the SD card |
-| `wifi --ssid NAME --pwd PASS` | Bluetooth: join home Wi-Fi; saves the new IP |
+| `album [--media-type 6] [--limit 20]` | SD card listing: 1 = photos (newest first), 4 = astro sessions with annotations. Download a file with `curl http://<ip>/<downloadInfos[].path>` |
+| `wifi --ssid NAME --pwd PASS [--select NAME]` | Bluetooth: join home Wi-Fi; saves the new IP. The telescope often switches without replying (hotspot and Bluetooth drop): then join the computer to that network and run `find --save` |
+| `find [--save] [--subnet 192.168.1]` | Scan the local /24 for telescopes (port 9900 + deviceInfo) |
 | `reboot --yes` / `poweroff --yes` | |
 | `functions [--grep word]` | List every library function with signature, for `call` |
 | `call FUNC [args…] [--kw name=value]` | Run any library function; args parsed as JSON |
@@ -93,9 +97,12 @@ Sun unless the user explicitly asks and has a solar filter on.
 A typical deep-sky run:
 
 ```bash
-dwarf connect && dwarf mode astro && dwarf calibrate
+dwarf connect && dwarf mode astro && dwarf home
+dwarf autofocus --infinity
+dwarf exposure 1 --astro && dwarf gain 80 --astro && dwarf filter astro --astro
+dwarf calibrate    # plate-solves from the home pose; needs clear sky
 dwarf goto --ra 5:35:17 --dec -5:23:28 --name M42
-dwarf exposure 15 --astro && dwarf gain 80 --astro && dwarf filter astro --astro
+dwarf exposure 15 --astro && dwarf gain 80 --astro
 dwarf stack count 50 && dwarf stack start
 ```
 
@@ -110,7 +117,8 @@ ask the user what the phone app shows.
 - `ok: false` with a negative `result` = the firmware answered with an error
   code. Common ones: -11511/-11505 needs calibration, -11513 needs a GOTO
   first, -11531 Sun/Moon not found, -15101 fast AF needs a slow AF first,
-  -5 timeout (also used for "not activated"). For the full list see the `DwarfErrorCode`
+  -15106 exposure too long for autofocus (use 1/60 s or shorter in daylight),
+  -14520 motor unhomed, -5 timeout (also used for "not activated"). For the full list see the `DwarfErrorCode`
   enum in `dwarf_python_api/proto/protocol.proto`.
 - Many library functions return nothing and only log; `ok` is then false even
   if the command worked, so read the stderr log before concluding it failed.
@@ -133,7 +141,13 @@ gets a reply costs that long. (Tested on a Dwarf Mini: `connect` takes about
 5 s, and the 13004 host lock was acknowledged via notification 15223, though
 upstream reports no reply on some firmware.)
 
-Known gap: `call perform_get_motor_position_full 1` returns null on the Mini
-(the firmware reports 0.0 and the library discards it), so you can't confirm
-a `move` by reading the position back. Trust the 14006/14008 replies in the
-stderr log, or ask the user whether the mount moved.
+## Field notes (Dwarf Mini, firmware tested Dec 2026)
+
+- A parked Mini points its lens straight down. `park` reproduces that pose.
+- To see where the telescope points, take `photo --wide` and look at it: the
+  tele camera's field is tiny, and indoors it often sees one blurred colour
+  (a wall, blinds, a box in front of the lens) that tells you nothing.
+- The tele camera can't focus on things a few metres away; for a sharp tele
+  test shot, aim at something distant (out a window, outdoors).
+- After a joystick `move`, `position` reports -14520 until `home` or `park`.
+- `connect` takes about 5 s; the 13004 host lock was acknowledged via 15223.
