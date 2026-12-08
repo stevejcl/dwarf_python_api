@@ -10,6 +10,7 @@ DWARF_CHARACTERISTIC_UUID = "00009999-0000-1000-8000-00805f9b34fb"
 DWARFII_SERVICE_UUID = "0000daf2-0000-1000-8000-00805f9b34fb"
 DWARF3_SERVICE_UUID = "0000daf3-0000-1000-8000-00805f9b34fb"
 DWARFMINI_SERVICE_UUID = "0000daf5-0000-1000-8000-00805f9b34fb"
+DRACO_SERVICE_UUID = "000daf07-0000-1000-8000-00805f9b34fb"
 
 async def discover_dwarf_devices():
     # Discover nearby devices (with a timeout of 15 seconds)
@@ -302,6 +303,11 @@ async def connect_to_bluetooth_device(dwarf_device = None, Bluetooth_PWD = None,
                     service_uuid = DWARFMINI_SERVICE_UUID
                     connection_state["device_dwarf_id"] = 4
                     connection_state["device_dwarf_name"] = "Dwarf Mini"
+                    service_dwarf = service
+                  elif DRACO_SERVICE_UUID == service.uuid:
+                    service_uuid = DRACO_SERVICE_UUID
+                    connection_state["device_dwarf_id"] = 6
+                    connection_state["device_dwarf_name"] = "Draco"
                     service_dwarf = service
 
                 if not service_uuid:

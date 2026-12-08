@@ -17,6 +17,10 @@ import dwarf_python_api.proto.protocol_pb2 as protocol
 import dwarf_python_api.proto.notify_pb2 as notify
 import dwarf_python_api.proto.astro_pb2 as astro
 import dwarf_python_api.proto.system_pb2 as system
+
+# CMD_NOTIFY_ELE (battery %) arrives about every 64 s; the value shown is
+# refreshed when it moved by 10 points or after this many seconds
+BATTERY_REFRESH_S = 15 * 60
 import dwarf_python_api.proto.camera_pb2 as camera
 import dwarf_python_api.proto.rgb_pb2 as rgb
 import dwarf_python_api.proto.motor_control_pb2 as motor
@@ -438,6 +442,7 @@ class WebSocketClient:
         self.InitHostReceived = False
         self.ErrorConnection = False
         self.BatteryLevelDwarf = None
+        self._battery_set_at = None   # time.monotonic() of the shown value
         # CMD_NOTIFY_POWER_OFF received (user-asked Oct 2026: a capture
         # ended short by an empty battery said so) - kept after the
         # disconnect that follows it
@@ -831,6 +836,7 @@ class WebSocketClient:
                                     if ResGetDeviceStateInfo_message.HasField("device_state_info"):
                                         if state_info.HasField("battery_info"):
                                             self.BatteryLevelDwarf = state_info.battery_info.percentage
+                                            self._battery_set_at = time.monotonic()
                                         if state_info.HasField("charging_state"):
                                             self.IsChargingDwarf = (state_info.charging_state.state == 2)
                                         if state_info.HasField("storage_info") and state_info.storage_info.total_size:
@@ -3207,13 +3213,31 @@ class WebSocketClient:
                                 log.debug(f"receive request response value >> {ComResWithInt_message_message.value}")
                                 log.debug(f">> {getErrorCodeValueName(ComResWithInt_message_message.code)}")
                                 value = ComResWithInt_message_message.value
-                                # notify ?
-                                if (self.BatteryLevelDwarf is None or abs(self.BatteryLevelDwarf - value) >= 10 or ((value == 100) and abs(self.BatteryLevelDwarf - value) >= 1) or ((value < 10) and (self.BatteryLevelDwarf - value) >= 1)):
-                                   if value < 10:
-                                       log.warning(f"Battery Level is {value}%")
-                                   else:
-                                       log.notice(f"Battery Level is {value}%")
-                                   self.BatteryLevelDwarf = value
+                                # Kept when it moved by 10 points or more,
+                                # or when the shown one is 15 minutes old
+                                # (user-reported Dec 2026): while a program
+                                # runs, the periodic GET_DEVICE_STATE_INFO
+                                # health check is not sent, so this
+                                # notification (every 64 s) is the only
+                                # source of the battery %, and with the 10
+                                # points filter alone the display stayed
+                                # frozen for the whole session (69% shown,
+                                # 64% real).
+                                previous = self.BatteryLevelDwarf
+                                now = time.monotonic()
+                                stale = (getattr(self, "_battery_set_at", None) is None
+                                         or now - self._battery_set_at >= BATTERY_REFRESH_S)
+                                if (previous is None or abs(previous - value) >= 10 or ((value == 100) and abs(previous - value) >= 1) or ((value < 10) and (previous - value) >= 1)):
+                                    if value < 10:
+                                        log.warning(f"Battery Level is {value}%")
+                                    else:
+                                        log.notice(f"Battery Level is {value}%")
+                                    self.BatteryLevelDwarf = value
+                                    self._battery_set_at = now
+                                elif stale and value != previous:
+                                    log.notice(f"Battery Level is {value}%")
+                                    self.BatteryLevelDwarf = value
+                                    self._battery_set_at = now
                             # notify Charging state (user-confirmed
                             # Sep 2026, real overnight test - plugging
                             # in an external battery pack for the Mini
@@ -3604,6 +3628,7 @@ class WebSocketClient:
 
         self.InitHostReceived = False
         self.BatteryLevelDwarf = None
+        self._battery_set_at = None
         self.IsChargingDwarf = None
         self.availableSizeDwarf = None
         self.totalSizeDwarf = None
