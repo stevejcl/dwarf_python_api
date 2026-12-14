@@ -517,7 +517,6 @@ class WebSocketClient:
 
         try:
             count = 0
-            self.abort_timeout = timeout
             log.info(f'TIMEOUT: init to {timeout}s')
             await asyncio.sleep(0.02)
             while not self.stop_task.is_set() and count <= self.abort_timeout:
