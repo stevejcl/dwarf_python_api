@@ -11,6 +11,7 @@ import concurrent.futures
 from enum import Enum
 
 import dwarf_python_api.lib.my_logger as log
+from dwarf_python_api.lib.lib_params import get_param_lib, get_override
 from dwarf_python_api.lib.my_logger import  SUCCESS_LEVEL_NUM
 
 import dwarf_python_api.proto.protocol_pb2 as protocol
@@ -52,7 +53,7 @@ global client_instance, event_loop, event_loop_thread
 client_instance = None
 event_loop = None
 event_loop_thread = None
-gb_timeout = 150 # 240
+gb_timeout = 150 # 240 - kept for compatibility, see set_param_lib("command_timeout")
 ERROR_TIMEOUT = -5
 ERROR_INTERRUPTED = -10
 ERROR_SLAVEMODE = -15
@@ -308,6 +309,23 @@ def _plausible_temperature(value) -> bool:
 class WebSocketClient:
     # use init just once or after error connecting
     Init_Send_TeleGetSystemWorkingState = True;
+
+    # set_param_lib() wins over the values given at connection time
+    @property
+    def ping_interval_task(self):
+        return get_override("ping_interval", self._ping_interval_task)
+
+    @ping_interval_task.setter
+    def ping_interval_task(self, value):
+        self._ping_interval_task = value
+
+    @property
+    def abort_timeout(self):
+        return get_override("inactivity_timeout", self._abort_timeout)
+
+    @abort_timeout.setter
+    def abort_timeout(self, value):
+        self._abort_timeout = value
 
     def __init__(self, loop, uri, client_id, ping_interval_task=5):
         self.loop = loop
@@ -1007,6 +1025,24 @@ class WebSocketClient:
                                     log.info("Success CMD_STEP_MOTOR_RUN OK >> EXIT")
                                     log.success("Success CMD_STEP_MOTOR_RUN")
                                     await self.result_receive_messages(self.command, WsPacket_message.cmd, Dwarf_Result.OK, "CMD_STEP_MOTOR_RUN", ResNotifyMotor_message.code)
+
+                            # CMD_STEP_MOTOR_STOP = 14002; // Motor stop - ends
+                            # the continuous rotation started by RUN
+                            if (WsPacket_message.cmd==protocol.CMD_STEP_MOTOR_STOP):
+                                ResMotor_message = motor.ResMotor()
+                                ResMotor_message.ParseFromString(WsPacket_message.data)
+
+                                log.debug("Decoding CMD_STEP_MOTOR_STOP")
+                                log.debug(f"receive id data >> {ResMotor_message.id}")
+                                log.debug(f"receive code data >> {ResMotor_message.code}")
+
+                                # OK = 0; // No Error
+                                if (ResMotor_message.code != protocol.OK):
+                                    log.error(f"Error CMD_STEP_MOTOR_STOP CODE {getErrorCodeValueName(ResMotor_message.code)}")
+                                    await self.result_receive_messages(self.command, WsPacket_message.cmd, Dwarf_Result.WARNING, "Error CMD_STEP_MOTOR_STOP", ResMotor_message.code)
+                                else :
+                                    log.success("Success CMD_STEP_MOTOR_STOP")
+                                    await self.result_receive_messages(self.command, WsPacket_message.cmd, Dwarf_Result.OK, "CMD_STEP_MOTOR_STOP", ResMotor_message.code)
 
                             # CMD_STEP_MOTOR_RUN_TO = 14001; // Motor motion to
                             if (WsPacket_message.cmd==protocol.CMD_STEP_MOTOR_RUN_TO):
@@ -3895,7 +3931,9 @@ class WebSocketClient:
         try:
             # Serialize the message to bytes and send
             # Send Command
-            await asyncio.sleep(1)
+            # not for a motor stop: the motor keeps turning until it gets it
+            if command != protocol.CMD_STEP_MOTOR_STOP:
+                await asyncio.sleep(get_param_lib("send_delay"))
 
             await self.websocket.send(WsPacket_message.SerializeToString())
             log.info("#----------------#")
@@ -4435,7 +4473,7 @@ async def send_socket_message(message, command, type_id, module_id):
                 while notification_result:
                     notification_result = False
                     log.debug("WebSocket Client wait Queue.")
-                    future_cnx = asyncio.run_coroutine_threadsafe(get_result_with_timeout(client_instance.result_queue, gb_timeout), event_loop)
+                    future_cnx = asyncio.run_coroutine_threadsafe(get_result_with_timeout(client_instance.result_queue, get_param_lib("command_timeout")), event_loop)
 
                     while not future_cnx.done():
                         # Check every short interval for task completion or interruption

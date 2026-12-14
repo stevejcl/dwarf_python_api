@@ -1,0 +1,9 @@
+# Manual horizon capture: horizon_capture_cmd.py and horizon_build_cmd.py
+#   python -m pip install -r requirement_horizon.txt
+# horizon_capture_cmd.py only needs the library itself (first line),
+# horizon_build_cmd.py only needs the three packages below it.
+-r requirements.txt
+numpy
+pillow
+# places the photos from their common points (strongly advised on Dwarf Mini)
+opencv-python-headless

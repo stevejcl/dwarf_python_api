@@ -10,3 +10,4 @@ saved_position.json
 *.log.old
 *.log.old.*
 /.venv
+/horizon_captures/

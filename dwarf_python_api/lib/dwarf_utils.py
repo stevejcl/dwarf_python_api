@@ -30,6 +30,7 @@ from .data_wide_utils import get_wide_exposure_index_by_name
 from .data_wide_utils import get_wide_gain_index_by_name
 
 import dwarf_python_api.lib.my_logger as log
+from dwarf_python_api.lib.lib_params import set_param_lib, get_param_lib  # noqa: F401 - public
 
 import dwarf_python_api.proto.astro_pb2 as astro
 import dwarf_python_api.proto.system_pb2 as system
@@ -3940,6 +3941,72 @@ def perform_motor_run_to_v3(motor_id: int, end_position: float, speed: float = 5
 
     return False
 
+
+
+def _send_motor_command(message, command: int, what: str, session=None) -> bool:
+    module_id = 6  # MODULE_MOTOR
+    type_id = 0  # REQUEST
+
+    active_session = _resolve_session(session)
+    if active_session is not None:
+        response = connect_socket_session(active_session, message, command, type_id, module_id)
+    else:
+        response = connect_socket(message, command, type_id, module_id)
+
+    if response is not False:
+        if response == 0:
+            log.success(f"{what} success")
+            return True
+        log.error(f"Error code: {response}")
+    else:
+        log.error("Dwarf API: Dwarf Device not connected")
+
+    return False
+
+
+def perform_motor_run_v3(motor_id: int, speed: float = 5, direction: bool = False, session=None):
+    """Start a CONTINUOUS rotation of one motor axis - CMD_STEP_MOTOR_RUN
+    (14000). It goes on until perform_motor_stop_v3() is called: always
+    call it, from a "finally" block.
+
+    motor_id: 1 = Rotation motor, 2 = Pitch motor.
+    speed: degrees/second - hardware gears 0.1, 1, 5, 10, 30.
+    direction: on the Dwarf Mini rotation motor, True turns left
+    (counter-clockwise seen from above) and False turns right.
+
+    This is how a Dwarf Mini is turned by a given angle: its rotation has
+    no position reference (RUN_TO and GET_POSITION answer NEED_RESET), so
+    run at speed 5 for angle / 5 seconds (measured linear: 2 s = 10 deg,
+    18 s = 90 deg):
+
+        perform_motor_run_v3(1, 5, direction)
+        try:
+            time.sleep(angle / 5)
+        finally:
+            perform_motor_stop_v3(1)
+
+    Returns True/False.
+    """
+    message = motor.ReqMotorRun()
+    message.id = motor_id
+    message.speed = speed
+    message.direction = direction
+    message.speed_ramping = 100
+    message.resolution_level = 3
+    return _send_motor_command(message, 14000, f"Motor {motor_id} run", session)
+
+
+def perform_motor_stop_v3(motor_id: int, session=None):
+    """Stop the rotation of one motor axis - CMD_STEP_MOTOR_STOP (14002).
+    Sent at once, without the usual send_delay pause before a command, so
+    that the rotation lasts what the caller waited after
+    perform_motor_run_v3() returned (about 0.1 s more).
+
+    Returns True/False.
+    """
+    message = motor.ReqMotorStop()
+    message.id = motor_id
+    return _send_motor_command(message, 14002, f"Motor {motor_id} stop", session)
 
 
 # ---------------------------------------------------------------------------

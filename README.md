@@ -25,6 +25,16 @@ An interactive test CLI is included (`main_v3.py`) covering camera, astro, motor
 
 See `MIGRATION_V3.md` for detailed notes on the V2-to-V3 protocol migration, what's been hardware-confirmed vs. still unconfirmed, and cross-references against independent reverse-engineering (dwarfAlp).
 
+## Horizon capture (command line)
+
+Build the local horizon of an observing spot with the wide-angle camera of a Dwarf 3 or Dwarf Mini:
+
+    python -m pip install -r requirement_horizon.txt
+    python horizon_capture_cmd.py scan --spot garden --rows 3
+    python horizon_build_cmd.py horizon_captures/<capture folder>
+
+The result is a `.hrz` file (Stellarium, N.I.N.A.) and a panorama to check it. `python horizon_capture_cmd.py --help` and `python horizon_build_cmd.py --help` explain each step and the safety rule about the Sun.
+
 To use this library, you need :
 
  1.  python installed on your computer

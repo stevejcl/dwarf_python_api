@@ -35,6 +35,7 @@ import time
 
 import dwarf_python_api.lib.my_logger as log
 from dwarf_python_api.lib.dwarf_session import DwarfSession
+from dwarf_python_api.lib.lib_params import get_param_lib
 from dwarf_python_api.lib.websockets_utils import (
     Dwarf_Result,
     ERROR_INTERRUPTED,
@@ -46,7 +47,6 @@ from dwarf_python_api.lib.websockets_utils import (
     get_result_with_timeout,
     process_command,
     run_event_loop,
-    gb_timeout,
     ws_uri,
 )
 
@@ -263,7 +263,7 @@ async def send_socket_message(session: DwarfSession, message, command, type_id, 
                 while notification_result:
                     notification_result = False
                     future_cnx = asyncio.run_coroutine_threadsafe(
-                        get_result_with_timeout(client.result_queue, gb_timeout), session.event_loop
+                        get_result_with_timeout(client.result_queue, get_param_lib("command_timeout")), session.event_loop
                     )
                     while not future_cnx.done():
                         time.sleep(0.1)
