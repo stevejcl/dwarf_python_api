@@ -70,7 +70,7 @@ Sun unless the user explicitly asks and has a solar filter on.
 | `info` | Identity over HTTP: name, serial, firmware, IPs, SD card. Passwords are redacted |
 | `connect` | Host lock + time, timezone, location |
 | `state` | Device state info (results land in the stderr log) |
-| `position` | Motor angles from the encoders (yaw, pitch). Read-only. Code -14520 = unhomed (after power-on or a joystick stop); `home`, `park`, calibrate or a GOTO re-home. The Mini never reports rotation (no home sensor), so it counts as homed when pitch is |
+| `position` | Motor angles from the encoders (yaw, pitch). Read-only. Code -14520 = unhomed (after power-on or a joystick stop); `home`, `park`, calibrate or a GOTO re-home. The Mini never reports rotation (no home sensor), so it counts as homed when pitch is homed |
 | `params [--mode 1\|2]` | Live camera parameters and current values (1 photo, 2 astro) |
 | `mode photo\|astro` | Enter a shooting mode; needed before that mode's settings and captures |
 | `exposure VALUE [--camera wide] [--astro]` | By displayed name: `15`, `1/30`, `0.5` |
@@ -83,6 +83,7 @@ Sun unless the user explicitly asks and has a solar filter on.
 | `goto --ra 00:42:44 --dec +41:16:09 --name M31 [--goto-only]` | RA hours, Dec degrees (decimal or sexagesimal) |
 | `goto-solar mercury…neptune\|moon\|sun` | Needs a saved location. Moon/Sun fail with -11531 if not visible |
 | `stop-goto` | Stop slewing/tracking |
+| `polar-align` / `stop-polar-align` | Start/stop the polar alignment routine (moves the mount) |
 | `autofocus [--astro] [--infinity]` / `stop-autofocus` | Photo AF, astro AF, or fast infinity AF (needs one slow AF first) |
 | `stack count N` / `stack start [--ir 1\|2]` / `stack stop` | Astro stacking; start needs a GOTO first (-11513 otherwise) |
 | `move --angle 90 --speed 0.5 --seconds 1` | Joystick nudge: re-sends the stick every 0.1 s on one connection, then stops. Max 10 s. Angle 90 = up, 270 = down, 0/180 = sideways. Full speed for 3 s is roughly 45°. The stop unhomes the mount, so `home` + `calibrate` before the next `goto` |
@@ -91,6 +92,7 @@ Sun unless the user explicitly asks and has a solar filter on.
 | `wifi --ssid NAME --pwd PASS [--select NAME]` | Bluetooth: join home Wi-Fi; saves the new IP. The telescope often switches without replying (hotspot and Bluetooth drop): then join the computer to that network and run `find --save` |
 | `find [--save] [--subnet 192.168.1]` | Scan the local /24 for telescopes (port 9900 + deviceInfo) |
 | `reboot --yes` / `poweroff --yes` | |
+| `show` | Print the saved settings |
 | `functions [--grep word]` | List every library function with signature, for `call` |
 | `call FUNC [args…] [--kw name=value]` | Run any library function; args parsed as JSON |
 
