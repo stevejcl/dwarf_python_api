@@ -69,10 +69,12 @@ python decode_pcap.py capture_A.pcap
 |---|---|
 | **A. Photo** (jour) | Connexion ; une photo tele ; une photo grand angle ; exposition tele : auto, la plus courte, 1/30, la plus longue ; gain tele : minimum, 60, maximum ; mêmes réglages en grand angle ; autofocus |
 | **B. Filtres** | En mode photo puis en mode astro : choisir chaque filtre proposé, un par un, en notant son nom exact (y compris ND solaire et dark s'ils apparaissent) |
-| **C. Spécifique Draco** | Refroidissement : marche, changement de température, arrêt ; rotation du capteur, si l'application la propose ; binning ou résolution : chaque choix ; tout autre réglage que vous ne connaissez pas des autres Dwarf |
+| **C. Spécifique Draco** | Refroidissement : marche, changement de température, arrêt ; rotation du capteur, si l'application la propose ; binning ou résolution : chaque choix ; flats ; darks, avec et sans HDR ; guidage : marche, arrêt ; anti-enroulement du câble : marche, arrêt ; son de démarrage : marche, arrêt ; mode « ne pas déranger » : marche, arrêt ; tout autre réglage que vous ne connaissez pas des autres Dwarf |
 | **D. Mouvements** | Joystick : gauche, droite, haut, bas, 2 s chacun ; puis ouverture et repli du tube, si l'application le propose |
 | **E. Astro** (nuit) | Mode ciel profond ; exposition la plus courte, 15 s, la plus longue ; autofocus astro ; calibration ; GOTO sur M42 ou M31 ; empilement de 5 poses ; arrêt ; arrêt du suivi |
 | **F. Astro grand angle** (nuit) | Empilement de 5 poses avec la caméra grand angle |
+
+Pour C, passez ce que l'application ne propose pas, et notez-le. Laissez les flats et les darks se terminer avant l'action suivante. Si le guidage n'est proposé que pendant une session astro, faites-le pendant la capture E.
 
 Pour A, B et E, ajoutez une **copie d'écran des listes** d'expositions, de gains et de filtres.
 

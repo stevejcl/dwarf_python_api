@@ -69,10 +69,12 @@ python decode_pcap.py capture_A.pcap
 |---|---|
 | **A. Photo** (daytime) | Connect; one tele photo; one wide-angle photo; tele exposure: auto, shortest, 1/30, longest; tele gain: minimum, 60, maximum; same settings on the wide camera; autofocus |
 | **B. Filters** | In photo mode, then in astro mode: select every filter offered, one by one, noting its exact name (including solar ND and dark if shown) |
-| **C. Draco only** | Cooling: on, change the temperature, off; sensor rotation, if the app offers it; binning or resolution: each choice; any other setting you don't know from other Dwarfs |
+| **C. Draco only** | Cooling: on, change the temperature, off; sensor rotation, if the app offers it; binning or resolution: each choice; flat frames; dark frames, with and without HDR; guiding: on, off; cable anti-tangle: on, off; power-on sound: on, off; "do not disturb" mode: on, off; any other setting you don't know from other Dwarfs |
 | **D. Movement** | Joystick: left, right, up, down, 2 s each; then open and fold the tube, if the app offers it |
 | **E. Astro** (night) | Deep-sky mode; shortest exposure, 15 s, longest; astro autofocus; calibration; GOTO to M42 or M31; stack 5 frames; stop; stop tracking |
 | **F. Wide-angle astro** (night) | Stack 5 frames with the wide camera |
+
+For C, skip what the app doesn't offer, and note it. Let flat and dark frames finish before the next action. If guiding is only offered during an astro session, do it during capture E.
 
 For A, B and E, add a **screenshot of the lists** of exposures, gains and filters.
 
