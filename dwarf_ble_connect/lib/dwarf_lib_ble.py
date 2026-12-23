@@ -10,7 +10,17 @@ DWARF_CHARACTERISTIC_UUID = "00009999-0000-1000-8000-00805f9b34fb"
 DWARFII_SERVICE_UUID = "0000daf2-0000-1000-8000-00805f9b34fb"
 DWARF3_SERVICE_UUID = "0000daf3-0000-1000-8000-00805f9b34fb"
 DWARFMINI_SERVICE_UUID = "0000daf5-0000-1000-8000-00805f9b34fb"
-DRACO_SERVICE_UUID = "000daf07-0000-1000-8000-00805f9b34fb"
+# Draco: one service per edition, same model id. SHO seen on a real device, Standard
+# known from the DWARFLAB app only (source: github.com/acocalypso/dwarfAlp)
+DRACO_SERVICE_UUID = "0000daf6-0000-1000-8000-00805f9b34fb"
+DRACO_SHO_SERVICE_UUID = "000daf07-0000-1000-8000-00805f9b34fb"
+
+# Bluetooth names: DWARF..., and Draco_XXXXXX for the Draco
+DWARF_NAME_PREFIXES = ("DWARF", "DRACO")
+
+def is_dwarf_name(name):
+    """True if a Bluetooth name is one of a Dwarf (any model)."""
+    return bool(name) and name.upper().startswith(DWARF_NAME_PREFIXES)
 
 async def discover_dwarf_devices():
     # Discover nearby devices (with a timeout of 15 seconds)
@@ -24,8 +34,8 @@ async def discover_dwarf_devices():
     try:
         devices = await BleakScanner.discover(timeout=15)
     
-        # Filter devices that start with "DWARF"
-        dwarf_devices = [d for d in devices if d.name and d.name.startswith("DWARF")]
+        # Keep only the Dwarf devices
+        dwarf_devices = [d for d in devices if is_dwarf_name(d.name)]
 
         connection_state["dwarf_devices"] = dwarf_devices 
 
@@ -308,6 +318,11 @@ async def connect_to_bluetooth_device(dwarf_device = None, Bluetooth_PWD = None,
                     service_uuid = DRACO_SERVICE_UUID
                     connection_state["device_dwarf_id"] = 6
                     connection_state["device_dwarf_name"] = "Draco"
+                    service_dwarf = service
+                  elif DRACO_SHO_SERVICE_UUID == service.uuid:
+                    service_uuid = DRACO_SHO_SERVICE_UUID
+                    connection_state["device_dwarf_id"] = 6
+                    connection_state["device_dwarf_name"] = "Draco SHO"
                     service_dwarf = service
 
                 if not service_uuid:

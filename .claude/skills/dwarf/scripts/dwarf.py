@@ -503,14 +503,14 @@ def cmd_wifi(a) -> dict:
     lib()  # makes the library importable with config in place
     with contextlib.redirect_stdout(sys.stderr):
         from bleak import BleakClient, BleakScanner
-        from dwarf_ble_connect.lib.dwarf_lib_ble import DWARF_CHARACTERISTIC_UUID
+        from dwarf_ble_connect.lib.dwarf_lib_ble import DWARF_CHARACTERISTIC_UUID, is_dwarf_name
         from dwarf_ble_connect.lib.dwarf_protocol_ble import (
             analyze_packet_ble, get_wifi_config_message, set_wifi_STA_message)
     psd = a.ble_password or SETTINGS_NOW.get("ble_password") or "DWARF_12345678"
 
     async def run() -> dict:
         devices = await BleakScanner.discover(timeout=10)
-        dwarfs = [d for d in devices if d.name and d.name.startswith("DWARF")]
+        dwarfs = [d for d in devices if is_dwarf_name(d.name)]
         if a.select:
             dwarfs = [d for d in dwarfs if d.name == a.select]
         if not dwarfs:

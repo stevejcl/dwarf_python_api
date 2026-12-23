@@ -136,7 +136,10 @@ async function handleClick(event) {
           "00009999-0000-1000-8000-00805f9b34fb";
         const DwarfII_ID_String = "0000daf2-0000-1000-8000-00805f9b34fb";
         const Dwarf3_ID_String = "0000daf3-0000-1000-8000-00805f9b34fb";
-        const DwarfMini_ID_String = "0000daf5-0000-1000-8000-00805f9b34fb"
+        const DwarfMini_ID_String = "0000daf5-0000-1000-8000-00805f9b34fb";
+        const Draco_ID_String = "0000daf6-0000-1000-8000-00805f9b34fb";
+        const DracoSHO_ID_String = "000daf07-0000-1000-8000-00805f9b34fb";
+        const All_ID_Strings = [DwarfII_ID_String, Dwarf3_ID_String, DwarfMini_ID_String, Draco_ID_String, DracoSHO_ID_String];
         let Dwarf_Name = "Dwarf:";
         let Dwarf_Type = 2;
 
@@ -144,9 +147,10 @@ async function handleClick(event) {
             {
                 filters: [
                     { namePrefix: 'DWARF' },
-                    { services: [DwarfII_ID_String, Dwarf3_ID_String, DwarfMini_ID_String] }
+                    { namePrefix: 'Draco' },
+                    ...All_ID_Strings.map(id => ({ services: [id] }))
                 ],
-                optionalServices: [DwarfII_ID_String, Dwarf3_ID_String, DwarfMini_ID_String]
+                optionalServices: All_ID_Strings
             }
         );
         let phase = 0;
@@ -172,9 +176,20 @@ async function handleClick(event) {
             Dwarf_Name = "Dwarf 3";
             Dwarf_Type = 2;
           } catch (error) {
-            service = await server.getPrimaryService(DwarfMini_ID_String);
-            Dwarf_Name = "Dwarf Mini";
-            Dwarf_Type = 4;
+            try {
+              service = await server.getPrimaryService(DwarfMini_ID_String);
+              Dwarf_Name = "Dwarf Mini";
+              Dwarf_Type = 4;
+            } catch (error) {
+              try {
+                service = await server.getPrimaryService(Draco_ID_String);
+                Dwarf_Name = "Draco";
+              } catch (error) {
+                service = await server.getPrimaryService(DracoSHO_ID_String);
+                Dwarf_Name = "Draco SHO";
+              }
+              Dwarf_Type = 6;
+            }
           }
         }
         console.log('Got service:', service.uuid);
