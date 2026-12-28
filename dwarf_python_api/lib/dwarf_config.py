@@ -105,7 +105,8 @@ class DwarfConfig:
 
         py_values = get_config_data.get_config_data(config_file=config_py_path)
 
-        ini = configparser.ConfigParser()
+        # No interpolation: a "%" in a Wi-Fi or Bluetooth password is a "%"
+        ini = configparser.ConfigParser(interpolation=None)
         ini.read(config_ini_path)
         section = ini["CONFIG"] if ini.has_section("CONFIG") else None
 

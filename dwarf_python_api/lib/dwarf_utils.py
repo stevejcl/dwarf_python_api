@@ -203,7 +203,7 @@ def read_longitude(session=None):
     if active_session is not None:
         return active_session.config.longitude
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -223,7 +223,7 @@ def read_latitude(session=None):
     if active_session is not None:
         return active_session.config.latitude
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -243,7 +243,7 @@ def read_timezone(session=None):
     if active_session is not None:
         return active_session.config.timezone
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -263,7 +263,7 @@ def read_camera_exposure(session=None):
     if active_session is not None:
         return active_session.config.exposure
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -283,7 +283,7 @@ def read_camera_gain(session=None):
     if active_session is not None:
         return active_session.config.gain
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -303,7 +303,7 @@ def read_camera_IR(session=None):
     if active_session is not None:
         return active_session.config.ircut
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -323,7 +323,7 @@ def read_camera_binning(session=None):
     if active_session is not None:
         return active_session.config.binning
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -343,7 +343,7 @@ def read_camera_format(session=None):
     if active_session is not None:
         return active_session.config.format
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -363,7 +363,7 @@ def read_camera_count(session=None):
     if active_session is not None:
         return active_session.config.count
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -383,7 +383,7 @@ def read_camera_wide_exposure(session=None):
     if active_session is not None:
         return active_session.config.wide_exposure
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -403,7 +403,7 @@ def read_camera_wide_gain(session=None):
     if active_session is not None:
         return active_session.config.wide_gain
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -423,7 +423,7 @@ def read_bluetooth_ble_wifi_type(session=None):
     if active_session is not None:
         return active_session.config.ble_wifi_type
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -443,7 +443,7 @@ def read_bluetooth_autoAP(session=None):
     if active_session is not None:
         return active_session.config.ble_auto_ap
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -463,7 +463,7 @@ def read_bluetooth_country_list(session=None):
     if active_session is not None:
         return active_session.config.ble_country_list
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -483,7 +483,7 @@ def read_bluetooth_country(session=None):
     if active_session is not None:
         return active_session.config.ble_country
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -503,7 +503,7 @@ def read_bluetooth_ble_psd(session=None):
     if active_session is not None:
         return active_session.config.ble_psd
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -523,7 +523,7 @@ def read_bluetooth_autoSTA(session=None):
     if active_session is not None:
         return active_session.config.ble_auto_sta
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -543,7 +543,7 @@ def read_bluetooth_ble_STA_ssid(session=None):
     if active_session is not None:
         return active_session.config.ble_sta_ssid
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -563,7 +563,7 @@ def read_bluetooth_ble_STA_pwd(session=None):
     if active_session is not None:
         return active_session.config.ble_sta_pwd
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
@@ -577,7 +577,7 @@ def read_bluetooth_ble_STA_pwd(session=None):
         return False
 
 def save_bluetooth_config_from_ini_file():
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
 
     try:
