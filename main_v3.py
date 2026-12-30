@@ -493,7 +493,7 @@ def update_config(longitude, latitude, timezone):
     can compute the target's position. Ported from the original
     dwarf_test_apiV2/main.py (unchanged - plain config.ini write, no V3
     protocol involved)."""
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
     if 'CONFIG' not in config:
         config['CONFIG'] = {}
@@ -634,7 +634,7 @@ def option_B4():
     pwd = input("New WiFi password: ").strip()
     ble_psd = input(f"New Bluetooth password [{read_bluetooth_ble_psd() or 'DWARF_12345678'}]: ").strip()
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
     if 'CONFIG' not in config:
         config['CONFIG'] = {}
@@ -937,7 +937,7 @@ def validate_input(input_str, min_val, max_val):
 
 def update_cameraconfig(camera_exposure, camera_gain, camera_IR, camera_binning,
                          camera_format, camera_count, camera_wide_exposure, camera_wide_gain):
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
     if camera_exposure:
         config['CONFIG']['EXPOSURE'] = camera_exposure

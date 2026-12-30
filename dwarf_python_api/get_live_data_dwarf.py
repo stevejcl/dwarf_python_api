@@ -590,7 +590,7 @@ def getGetLastPhoto(history = 0, camera="TELE", get_config = False):
     return getLastPhoto(history, camera)
 
 def update_config(ftp_host=None, local_directory=None, last_directory=None, local_photo_directory=None ):
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
 
     if (not os.path.isfile('config.ini')):
         config.add_section('CONFIG')
@@ -622,7 +622,7 @@ def read_config():
     global last_directory
     global local_photo_directory
 
-    config = configparser.ConfigParser()
+    config = configparser.ConfigParser(interpolation=None)
     config.read('config.ini')
     log.notice("Read Config File.")
 
