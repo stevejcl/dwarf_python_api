@@ -103,6 +103,18 @@ class AllowedWideExposuresD3:
             {"index": 163, "name": "90"}
         ]
 
+class AllowedWideExposuresMini:
+    """Exposures to offer for the wide camera of a Dwarf Mini: the Dwarf 3
+    table up to 30 s. A real Mini announces 30 s (index 159) as the maximum
+    of its astro captures (getParamAndSetting, techId 2, Jan 2027); 45, 60
+    and 90 s came from the Dwarf 3 table, shared until then. The lookups
+    below keep using that whole table: an older "60" stays index 162, which
+    the Dwarf accepts or not, instead of becoming the default (1/30 s)."""
+    def __init__(self):
+        source = AllowedWideExposuresD3()
+        self.default_value_index = source.default_value_index
+        self.values = [option for option in source.values if option["index"] <= 159]
+
 def get_wide_exposure_name_by_index(index, dwarf_type = "2"):
     if (dwarf_type in ("3", "5")):  # "5" = Dwarf Mini, shares D3 tables
         found_option = next((option for option in allowed_wide_exposuresD3.values if option["index"] == index), None)
@@ -216,7 +228,7 @@ allowed_wide_gains = AllowedWideGainsOld()
 allowed_wide_exposuresD3 = AllowedWideExposuresD3()
 allowed_wide_gainsD3 = AllowedWideGainsD3()
 
-# Dwarf Mini confirmed to share the Dwarf 3 wide exposure/gain tables -
-# no dedicated Mini class needed.
-allowed_wide_exposuresMini = allowed_wide_exposuresD3
+# The Dwarf Mini shares the indexes of the Dwarf 3 wide exposure table, but
+# stops at 30 s (see AllowedWideExposuresMini). Same wide gain table.
+allowed_wide_exposuresMini = AllowedWideExposuresMini()
 allowed_wide_gainsMini = allowed_wide_gainsD3
